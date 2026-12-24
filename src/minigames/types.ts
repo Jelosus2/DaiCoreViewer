@@ -7,6 +7,8 @@ export interface MinigamePortrait {
     getSceneNode: (path: string) => Container | undefined;
     isIdle: () => boolean;
     getStagedAction: (index: number) => { progress: number; playing: boolean; } | undefined;
+    resetByIndex: (indexes: number[]) => void;
+    closeSpineUI: () => void;
 }
 
 export interface MinigameScene {

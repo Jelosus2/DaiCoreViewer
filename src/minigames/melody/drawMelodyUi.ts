@@ -186,7 +186,7 @@ export function createMelodyUiPainter(canvas: HTMLCanvasElement, ui: MelodyUi, i
     }
 }
 
-function createMelodyLossEffects(ui: MelodyUi, images: MelodyImages) {
+export function createMelodyLossEffects(ui: Pick<MelodyUi, "fps" | "loss">, images: Map<string, HTMLImageElement>) {
     const read = (name: string, repeat = false): Texture => {
         const image = images.get(name);
         if (!image)

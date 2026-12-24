@@ -111,7 +111,9 @@ const minigame = useMinigameSession({
         }
     },
     getSceneNode: (path) => session?.getSceneNode(path),
-    getStagedAction: (index) => session?.getStagedAction(index)
+    getStagedAction: (index) => session?.getStagedAction(index),
+    resetByIndex: (indexes) => session?.resetByIndex(indexes),
+    closeSpineUI: () => session?.closeSpineUI()
 });
 
 const minigameOverlay = minigame.overlay;

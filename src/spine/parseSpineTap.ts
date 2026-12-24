@@ -6,7 +6,7 @@ const supportedKeys = new Set([
     "isHide", "activation", "changeIdle", "clicks", "orderActions", "randomActions",
     "conditions", "needIdle", "needClicks", "noClick", "trackIndex", "clickTime",
     "reset7", "nextClick", "noFade", "guochange", "actions", "inIgnore", "changerole",
-    "isSpineUI", "gestureDatas", "drag", "asmr"
+    "isSpineUI", "gestureDatas", "drag", "asmr", "jiCheng", "rotate"
 ]);
 
 export interface SpineRoleTransition {
@@ -27,6 +27,7 @@ export interface ParsedSpineTap {
     clicks?: number[];
     activation?: Map<number, boolean>;
     changeIdle?: { animation: string; delayMs: number; ignoredItems: number[]; };
+    jiCheng?: Array<[source: number, target: number]>;
     orderActions?: string[];
     randomActions?: Array<{ animation: string; weight: number; }>;
     conditions?: { itemIndex: number; minimum: number; maximum?: number; };
@@ -69,7 +70,7 @@ export function parseSpineTap(item: SpineActionItem, spine: Spine, role = 1): Pa
         (item.role ?? 1) !== role ||
         item.sName === "in" ||
         (area && (!area.every(Number.isFinite) || area[2] < 0 || area[3] < 0)) ||
-        (!isGesture && !isObjectDrag && ![2, 3, 6, 7].includes(item.sType)) ||
+        (!isGesture && !isObjectDrag && ![1, 2, 3, 6, 7].includes(item.sType)) ||
         (isGesture && ![4, 7, 9].includes(item.sType))
     )
     {
@@ -177,7 +178,7 @@ export function parseSpineTap(item: SpineActionItem, spine: Spine, role = 1): Pa
             ? positiveIndex(raw.id)
             : undefined;
 
-        if (!asmrId || gestureValue !== 0 || item.sType !== 2 || Object.keys(content).some((key) => key !== "asmr" && key !== "isHide"))
+        if (!asmrId || gestureValue !== 0 || Object.keys(content).some((key) => key !== "asmr" && key !== "isHide"))
             return;
 
         return {
@@ -273,6 +274,31 @@ export function parseSpineTap(item: SpineActionItem, spine: Spine, role = 1): Pa
             delayMs: raw[1],
             ignoredItems
         };
+    }
+
+    let jiCheng: ParsedSpineTap["jiCheng"];
+    if ("jiCheng" in content)
+    {
+        const raw = content.jiCheng;
+        if (typeof raw !== "string" || !changeIdle)
+            return;
+
+        const parts = raw.split("_").map(positiveIndex);
+        if (parts.length === 0 || parts.length % 2 !== 0 || parts.some((value) => value === undefined))
+            return;
+
+        jiCheng = [];
+
+        for (let index = 0; index < parts.length; index += 2)
+            jiCheng.push([parts[index]!, parts[index + 1]!]);
+    }
+
+    if ("rotate" in content)
+    {
+        const raw = content.rotate;
+
+        if (!Array.isArray(raw) || raw.length > 2 || !raw.every((value) => typeof value === "number" && Number.isFinite(value)))
+            return;
     }
 
     let orderActions: string[] | undefined;
@@ -487,7 +513,7 @@ export function parseSpineTap(item: SpineActionItem, spine: Spine, role = 1): Pa
 
     return {
         item, area, trackIndex, initiallyHidden: "isHide" in content, animationNames,
-        clicks, activation, changeIdle, orderActions, randomActions, conditions,
+        clicks, activation, changeIdle, jiCheng, orderActions, randomActions, conditions,
         needIdle, needClicks, noClick, clickTime, reset7, nextClick, noFade, guochange, actions, changeRole,
         spineUI, gesture, drag
     };

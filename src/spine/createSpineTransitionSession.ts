@@ -439,8 +439,13 @@ export function createSpineTransitionSession(options: TransitionSessionOptions) 
         getStagedAction(index: number) {
             return destroyed ? undefined : interactions?.getStagedAction(index);
         },
+        resetByIndex(indexes: number[]) {
+            if (!destroyed)
+                interactions?.resetByIndex(indexes);
+        },
         isIdle(): boolean {
             return interactions?.isIdle() ?? false;
-        }
+        },
+        closeSpineUI
     };
 }

@@ -133,7 +133,15 @@ export function useMinigameSession(options: MinigameSessionOptions) {
                 ),
                 getSceneNode: (path) => destroyed ? undefined : options.getSceneNode(path),
                 getStagedAction: (index) => destroyed || !open.value ? undefined : options.getStagedAction(index),
-                isIdle: () => !destroyed && open.value && options.isIdle()
+                resetByIndex: (indexes) => {
+                    if (!destroyed && open.value)
+                        options.resetByIndex(indexes);
+                },
+                isIdle: () => !destroyed && open.value && options.isIdle(),
+                closeSpineUI: () => {
+                    if (!destroyed && open.value)
+                        options.closeSpineUI();
+                }
             }).then((created) => {
                 if (destroyed)
                 {

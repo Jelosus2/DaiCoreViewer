@@ -353,7 +353,7 @@ export function createAssetAudioSession(options: AudioSessionOptions) {
 
         buttonTimes.set(key, now + cooldownMs);
 
-        const button = manifest?.assets[options.assetKey ?? ""]?.extra?.buttons.find((button) => button.button === name);
+        const button = manifest?.assets[options.assetKey ?? ""]?.extra?.buttons?.find((button) => button.button === name);
         if (button?.cue)
             playEffect(button.bank, button.cue);
     }

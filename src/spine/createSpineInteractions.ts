@@ -81,6 +81,19 @@ export function createSpineInteractions(
     } while (actionsByIndex.size !== priorSize);
 
     const actions = [...actionsByIndex.values()];
+    const eventActions = new Map<number, ParsedSpineTap>();
+
+    for (const item of interaction.items)
+    {
+        const role = item.role ?? 1;
+        if (role === (options.role ?? 1) || actionsByIndex.has(item.index))
+            continue;
+
+        const action = parseSpineTap(item, spine, role);
+        if (action && !action.drag && !action.gesture && !action.changeRole && !action.spineUI && action.asmrId === undefined)
+            eventActions.set(item.index, action);
+    }
+
     const hitboxes = new Map<number, Container>();
     const markers: Array<ReturnType<typeof createSpineHotspotMarker> & {
         action: ParsedSpineTap;
@@ -396,7 +409,11 @@ export function createSpineInteractions(
     }
 
     function resetTracks(action: ParsedSpineTap) {
-        for (const index of action.reset7 ?? [])
+        resetItems(action.reset7 ?? []);
+    }
+
+    function resetItems(indexes: number[]) {
+        for (const index of indexes)
         {
             const target = itemsByIndex.get(index);
             if (!target)
@@ -464,8 +481,62 @@ export function createSpineInteractions(
 
             spine.skeleton.setToSetupPose();
             spine.state.setAnimation(0, animation, true);
+
+            inheritStages(action);
+
             spine.update(0);
         }, delayMs);
+    }
+
+    function inheritStages(action: ParsedSpineTap) {
+        for (const [sourceIndex, targetIndex] of action.jiCheng ?? [])
+        {
+            const source = itemsByIndex.get(sourceIndex);
+            const target = actionsByIndex.get(targetIndex);
+
+            if (!source || !target)
+                continue;
+
+            const count = stageSteps.get(trackOf(source));
+
+            if (count === undefined || !target.clicks || count > target.clicks.length)
+            {
+                spine.state.clearTrack(target.trackIndex);
+                stages.delete(target.trackIndex);
+                stageSteps.delete(target.trackIndex);
+
+                continue;
+            }
+
+            restoreStage(target, count);
+            applyActivation(target, count % 2 === 0);
+        }
+
+        maybeStopTracking();
+    }
+
+    function restoreStage(action: ParsedSpineTap, count: number) {
+        const trackIndex = action.trackIndex;
+        const name = action.animationNames[0];
+        const duration = spine.skeleton.data.findAnimation(name)!.duration;
+        const entry = spine.state.setAnimation(trackIndex, name, false);
+        const targetTime = action.clicks![count - 1] * duration;
+
+        entry.trackTime = targetTime;
+        entry.timeScale = 0;
+
+        stages.set(trackIndex, {
+            entry,
+            action,
+            duration,
+            step: count - 1,
+            targetTime,
+            progress: action.clicks![count - 1],
+            clickTimeRemaining: action.clickTime
+        });
+        stageSteps.set(trackIndex, count);
+
+        ensureTracking();
     }
 
     function queueNext(action: ParsedSpineTap, entry?: TrackEntry) {
@@ -782,7 +853,7 @@ export function createSpineInteractions(
     if (slotHotspots.length > 0)
         disposeGestures.push(bindSpineSlotHotspots(layer, spine, slotHotspots));
 
-    for (const action of actions)
+    for (const action of [...actions, ...eventActions.values()])
     {
         if (!action.clicks)
             continue;
@@ -793,21 +864,8 @@ export function createSpineInteractions(
         if (!count || stages.has(trackIndex) || count > action.clicks.length)
             continue;
 
-        const name = action.animationNames[0];
-        const duration = spine.skeleton.data.findAnimation(name)!.duration;
-        const entry = spine.state.setAnimation(trackIndex, name, false);
-        const targetTime = action.clicks[count - 1] * duration;
-
-        entry.trackTime = targetTime;
-        entry.timeScale = 0;
-
-        stages.set(trackIndex, {
-            entry, action, duration, step: count - 1, targetTime,
-            progress: action.clicks[count - 1],
-            clickTimeRemaining: action.clickTime
-        });
-
-        ensureTracking();
+        restoreStage(action, count);
+        applyActivation(action, count % 2 === 0);
     }
 
     const eventListener: Parameters<Spine["state"]["addListener"]>[0] = {
@@ -822,7 +880,9 @@ export function createSpineInteractions(
             if (!match)
                 return;
 
-            const action = actionsByIndex.get(Number(match[1]));
+            const index = Number(match[1]);
+            const action = actionsByIndex.get(index) ?? eventActions.get(index);
+
             if (action)
                 trigger(action, false, true);
         }
@@ -870,8 +930,12 @@ export function createSpineInteractions(
             return { progress: stage.progress, playing: stage.entry.timeScale !== 0 };
         },
         triggerByIndex(index: number, forced = false, onComplete?: () => void) {
-            const action = actionsByIndex.get(index);
+            const action = actionsByIndex.get(index) ?? eventActions.get(index);
             return action ? trigger(action, false, forced, false, onComplete) : false;
+        },
+        resetByIndex(indexes: number[]) {
+            if (!destroyed)
+                resetItems(indexes);
         },
         setEnabled(value: boolean) {
             enabled = value;
